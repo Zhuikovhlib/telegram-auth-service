@@ -225,3 +225,50 @@ app.listen(PORT, () => {
   console.log(`Telegram Auth Service running on port ${PORT}`);
   console.log(`Health check: http://localhost:${PORT}/health`);
 });
+// Send message to chat
+app.post('/message/send', async (req, res) => {
+  try {
+    const { sessionString, chatId, message } = req.body;
+
+    if (!sessionString || !chatId || !message) {
+      return res.status(400).json({ 
+        error: 'Missing required fields: sessionString, chatId, message' 
+      });
+    }
+
+    console.log(`[SEND MESSAGE] Sending to chat: ${chatId}`);
+
+    // Restore session from string
+    const stringSession = new StringSession(sessionString);
+    
+    // Get API credentials from session (you'll need to store these)
+    // For now, using env variables as fallback
+    const apiId = parseInt(process.env.TELEGRAM_API_ID || '0');
+    const apiHash = process.env.TELEGRAM_API_HASH || '';
+
+    const client = new TelegramClient(stringSession, apiId, apiHash, {
+      connectionRetries: 5,
+    });
+
+    await client.connect();
+
+    // Send message
+    await client.sendMessage(chatId, { message: message });
+
+    await client.disconnect();
+
+    console.log(`[SEND MESSAGE] Message sent successfully to ${chatId}`);
+
+    res.json({
+      success: true,
+      message: 'Message sent successfully'
+    });
+
+  } catch (error) {
+    console.error('[SEND MESSAGE] Error:', error);
+    res.status(500).json({ 
+      error: 'Failed to send message',
+      details: error.message 
+    });
+  }
+});
